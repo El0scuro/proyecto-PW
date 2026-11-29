@@ -7,7 +7,7 @@ export class EstudianteController {
   constructor(private readonly estudianteService: EstudianteService) {}
 
   @Get()
-  findAll(): Estudiante[] {
+  findAll(): Promise<Partial<Estudiante>[]> {
     return this.estudianteService.findAll();
   }
 }

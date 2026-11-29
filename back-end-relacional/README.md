@@ -31,6 +31,35 @@
 $ pnpm install
 ```
 
+## Account data
+
+The relational backend owns the `administrador`, `secretaria`, and `estudiante`
+accounts. Authentication and secretary management use the relational API on
+port 4001; the NoSQL backend keeps the scheduling and room collections.
+
+Set the same `AUTH_TOKEN_SECRET` in the root `.env` before starting Docker
+Compose so tokens issued by the relational API can be validated by the NoSQL
+API. The SQL initialization scripts add password columns to the role tables;
+existing users with an empty password need their credentials migrated or reset
+before they can sign in.
+
+## Authentication
+
+`POST /api/auth/login` accepts `{ "correo", "contrasena", "rol" }`, where
+`rol` is `estudiante`, `secretaria`, or `administrador`. Credentials are checked
+only against the repository for the selected role. The response includes a
+JWT. Student tokens include `nombre`, `correo`, `rol`, and `generacion`;
+secretary and administrator tokens include `nombre`, `correo`, `rol`, and
+`sede`.
+The corresponding profile fields are returned with the token.
+
+`POST /api/auth/registro/estudiante` is the student-only registration endpoint
+and accepts `{ "nombre", "correo", "contrasena", "generacion" }`. It saves the
+account and returns no response body.
+
+`GET /api/secretarias` returns all secretary accounts.
+`POST /api/secretarias` accepts `{ "nombre", "correo", "contrasena", "sede" }`.
+
 ## Compile and run the project
 
 ```bash

@@ -5,6 +5,7 @@ export interface Session {
   correo: string;
   rol: Role;
   generacion?: number;
+  accessToken?: string;
 }
 
 export interface SecretaryAccount {

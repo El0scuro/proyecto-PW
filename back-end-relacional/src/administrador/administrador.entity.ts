@@ -10,4 +10,7 @@ export class Administrador {
 
   @Column({ name: 'Sede', type: 'varchar', length: 100 })
   Sede: string;
+
+  @Column({ name: 'Contrasena', type: 'varchar', length: 255 })
+  Contrasena: string;
 }

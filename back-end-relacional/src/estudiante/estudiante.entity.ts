@@ -8,6 +8,9 @@ export class Estudiante {
   @Column({ name: 'Nombre', type: 'varchar', length: 100 })
   Nombre: string;
 
-  @Column({ name: 'Sede', type: 'varchar', length: 100 })
-  Sede: string;
+  @Column({ name: 'Contrasena', type: 'varchar', length: 255 })
+  Contrasena: string;
+
+  @Column({ name: 'Generacion', type: 'int', nullable: true })
+  Generacion: number | null;
 }

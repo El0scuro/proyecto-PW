@@ -26,9 +26,12 @@ CREATE TABLE `usuario` (
   `Correo` varchar(100) NOT NULL,
   `Nombre` varchar(100) NOT NULL,
   `Sede` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `Contrasena` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`Correo`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+ALTER TABLE `usuario`
+  ADD COLUMN IF NOT EXISTS `Contrasena` varchar(255) NOT NULL DEFAULT '';
 
 --
 -- Dumping data for table `usuario`

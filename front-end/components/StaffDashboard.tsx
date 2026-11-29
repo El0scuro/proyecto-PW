@@ -87,8 +87,8 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
         dia: String(data.get('dia') ?? ''),
         inicio: String(data.get('inicio') ?? ''),
         fin: String(data.get('fin') ?? ''),
+        sede: String(data.get('sede') ?? ''),
         salaId,
-        sala,
       });
 
       setClassRows((current) => [...current, created]);
@@ -266,6 +266,10 @@ function ClassManagement({
           <label>
             Término
             <input name="fin" type="time" required />
+          </label>
+          <label>
+            Sede
+            <input name="sede" required />
           </label>
           <label>
             Sala

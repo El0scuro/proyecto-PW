@@ -1,6 +1,29 @@
 services:
 
   # =========================
+  # FRONTEND
+  # =========================
+  frontend:
+    build:
+      context: ./front-end
+      dockerfile: Dockerfile
+
+    container_name: proyecto-pw-frontend
+
+    restart: unless-stopped
+
+    ports:
+      - "5173:5173"
+
+    depends_on:
+      - backend-relacional
+      - backend-no-relacional
+
+    networks:
+      - proyecto-pw-network
+
+
+  # =========================
   # BACKEND RELACIONAL
   # =========================
   backend-relacional:
@@ -17,10 +40,10 @@ services:
 
     env_file:
       - ./back-end-relacional/.env
+    environment:
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Define AUTH_TOKEN_SECRET in the root .env}
 
     depends_on:
-      mysql-sistema:
-        condition: service_healthy
       mysql-estudiante:
         condition: service_healthy
       mysql-secretaria:
@@ -44,13 +67,14 @@ services:
     restart: unless-stopped
 
     ports:
-      - "4002:4000"
+      - "4002:4002"
 
     env_file:
       - ./back-end-no-relacional/.env
 
     environment:
       MONGODB_URI: mongodb://mongodb:27017/proyecto-pw-nosql
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Define AUTH_TOKEN_SECRET in the root .env}
 
     depends_on:
       mongodb:
@@ -58,40 +82,6 @@ services:
 
     networks:
       - proyecto-pw-network
-
-  # =========================
-  # BASE DE DATOS: SISTEMA
-  # =========================
-  mysql-sistema:
-    image: mysql:8.4
-    container_name: proyecto-pw-mysql-sistema
-    restart: unless-stopped
-
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: proyecto-pw
-
-    volumes:
-      - mysql_sistema_data:/var/lib/mysql
-      - ./init_sistema.sql:/docker-entrypoint-initdb.d/init.sql:ro
-
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "mysqladmin",
-          "ping",
-          "-u",
-          "root",
-          "-p${MYSQL_ROOT_PASSWORD}"
-        ]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-    networks:
-      - proyecto-pw-network
-
 
   # =========================
   # BASE DE DATOS: ESTUDIANTE
@@ -225,7 +215,6 @@ services:
       - proyecto-pw-network
 
 volumes:
-  mysql_sistema_data:
   mysql_estudiante_data:
   mysql_secretaria_data:
   mysql_administrador_data:

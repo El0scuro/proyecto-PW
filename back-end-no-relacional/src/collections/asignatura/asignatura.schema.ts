@@ -14,6 +14,9 @@ export class Asignatura {
   @Prop({ required: true })
   nombre: string;
 
+  @Prop()
+  codigo?: string;
+
   @Prop({ required: true })
   generacion: number;
 }

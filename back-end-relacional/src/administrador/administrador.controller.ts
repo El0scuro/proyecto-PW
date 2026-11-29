@@ -7,7 +7,7 @@ export class AdministradorController {
   constructor(private readonly administradorService: AdministradorService) {}
 
   @Get()
-  findAll(): Administrador[] {
+  findAll(): Promise<Partial<Administrador>[]> {
     return this.administradorService.findAll();
   }
 }

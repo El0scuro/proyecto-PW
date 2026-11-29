@@ -1,6 +1,8 @@
 import type { ClassBlock, Room, SecretaryAccount, Session } from './types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4002/api';
+const RELATIONAL_API_URL =
+  process.env.NEXT_PUBLIC_RELATIONAL_API_URL ?? 'http://localhost:4001/api';
 
 export class ApiError extends Error {
   status: number;
@@ -12,13 +14,31 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  baseUrl = API_URL,
+): Promise<T> {
+  let session: Session | null = null;
+  if (typeof window !== 'undefined') {
+    try {
+      session = JSON.parse(
+        localStorage.getItem('aula_uv_session') ?? 'null',
+      ) as Session | null;
+    } catch {
+      session = null;
+    }
+  }
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (session?.accessToken) {
+    headers.set('Authorization', `Bearer ${session.accessToken}`);
+  }
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers,
   });
 
   if (!response.ok) {
@@ -42,7 +62,7 @@ export const aulaApi = {
     request<Session>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(data),
-    }),
+    }, RELATIONAL_API_URL),
 
   registrarEstudiante: (data: {
     nombre: string;
@@ -53,33 +73,34 @@ export const aulaApi = {
     request<Session>('/auth/registro/estudiante', {
       method: 'POST',
       body: JSON.stringify(data),
-    }),
+    }, RELATIONAL_API_URL),
 
   recuperarContrasena: (correo: string) =>
     request<{ message?: string }>('/auth/recuperar-contrasena', {
       method: 'POST',
       body: JSON.stringify({ correo }),
-    }),
+    }, RELATIONAL_API_URL),
 
-  clases: () => request<ClassBlock[]>('/clases'),
+  clases: () => request<ClassBlock[]>('/seccion'),
   crearClase: (data: Partial<ClassBlock>) =>
-    request<ClassBlock>('/clases', {
+    request<ClassBlock>('/seccion', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
   eliminarClase: (id: string) =>
-    request<void>(`/clases/${id}`, { method: 'DELETE' }),
+    request<void>(`/seccion/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  salas: () => request<Room[]>('/salas'),
+  salas: () => request<Room[]>('/sala'),
   crearSala: (data: Omit<Room, 'id'>) =>
-    request<Room>('/salas', {
+    request<Room>('/sala', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
   eliminarSala: (id: string) =>
-    request<void>(`/salas/${id}`, { method: 'DELETE' }),
+    request<void>(`/sala/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  secretarias: () => request<SecretaryAccount[]>('/secretarias'),
+  secretarias: () =>
+    request<SecretaryAccount[]>('/secretarias', undefined, RELATIONAL_API_URL),
   crearSecretaria: (data: {
     nombre: string;
     correo: string;
@@ -88,5 +109,5 @@ export const aulaApi = {
     request<SecretaryAccount>('/secretarias', {
       method: 'POST',
       body: JSON.stringify(data),
-    }),
+    }, RELATIONAL_API_URL),
 };

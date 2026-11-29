@@ -1,13 +1,18 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import { SecretariaDto } from './dto/secretaria.dto.js';
 import { SecretariaService } from './secretaria.service.js';
-import { Secretaria } from './secretaria.entity.js';
 
 @Controller('secretarias')
 export class SecretariaController {
   constructor(private readonly secretariaService: SecretariaService) {}
 
   @Get()
-  findAll(): Secretaria[] {
+  findAll() {
     return this.secretariaService.findAll();
+  }
+
+  @Post()
+  create(@Body() data: SecretariaDto) {
+    return this.secretariaService.create(data);
   }
 }

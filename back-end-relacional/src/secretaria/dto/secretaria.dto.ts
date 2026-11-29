@@ -1,5 +1,6 @@
 export class SecretariaDto {
-  Correo!: string;
-  Sede!: string;
-  Contrasena!: string;
+  nombre!: string;
+  correo!: string;
+  contrasena!: string;
+  sede!: string;
 }

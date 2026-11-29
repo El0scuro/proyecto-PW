@@ -25,10 +25,16 @@ DROP TABLE IF EXISTS `usuario`;
 CREATE TABLE `usuario` (
   `Correo` varchar(100) NOT NULL,
   `Nombre` varchar(100) NOT NULL,
-  `Sede` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `Sede` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '',
+  `Contrasena` varchar(255) NOT NULL DEFAULT '',
+  `Generacion` int DEFAULT NULL,
   PRIMARY KEY (`Correo`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+ALTER TABLE `usuario`
+  MODIFY COLUMN `Sede` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS `Contrasena` varchar(255) NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS `Generacion` int DEFAULT NULL;
 
 --
 -- Dumping data for table `usuario`
@@ -36,7 +42,7 @@ CREATE TABLE `usuario` (
 
 LOCK TABLES `usuario` WRITE;
 /*!40000 ALTER TABLE `usuario` DISABLE KEYS */;
-INSERT INTO `usuario` VALUES ('estudiante1@estudiantes.uv.cl','estudiante1','valparaiso'),('estudiante2@estudiantes.uv.cl','estudiante2','valparaiso'),('estudiante3@estudiantes.uv.cl','estudiante3','valparaiso'),('estudiante4@estudiantes.uv.cl','estudiante4','valparaiso');
+INSERT INTO `usuario` (`Correo`, `Nombre`, `Sede`) VALUES ('estudiante1@estudiantes.uv.cl','estudiante1','valparaiso'),('estudiante2@estudiantes.uv.cl','estudiante2','valparaiso'),('estudiante3@estudiantes.uv.cl','estudiante3','valparaiso'),('estudiante4@estudiantes.uv.cl','estudiante4','valparaiso');
 /*!40000 ALTER TABLE `usuario` ENABLE KEYS */;
 UNLOCK TABLES;
 
