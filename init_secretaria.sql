@@ -34,16 +34,6 @@ ALTER TABLE `usuario`
   ADD COLUMN IF NOT EXISTS `Contrasena` varchar(255) NOT NULL DEFAULT '';
 
 --
--- Dumping data for table `usuario`
---
-
-LOCK TABLES `usuario` WRITE;
-/*!40000 ALTER TABLE `usuario` DISABLE KEYS */;
-INSERT INTO `usuario` VALUES ('secretaria1@uv.cl','secretaria1','valparaiso'),('secretaria2@uv.cl','secretaria2','valparaiso');
-/*!40000 ALTER TABLE `usuario` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
 -- Dumping routines for database 'secretaria-PW'
 --
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
