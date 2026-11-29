@@ -5,6 +5,7 @@ import { aulaApi } from '@/lib/api';
 import type {
   ClassBlock,
   Room,
+  RoomReportItem,
   SecretaryAccount,
   Session,
 } from '@/lib/types';
@@ -34,7 +35,10 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
   const [active, setActive] = useState(nav[0].id);
   const [classRows, setClassRows] = useState<ClassBlock[]>([]);
   const [roomRows, setRoomRows] = useState<Room[]>([]);
+  const [reportRows, setReportRows] = useState<RoomReportItem[]>([]);
   const [secretaryRows, setSecretaryRows] = useState<SecretaryAccount[]>([]);
+  const [editingClass, setEditingClass] = useState<ClassBlock | null>(null);
+  const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -48,6 +52,12 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
 
         setClassRows(classes);
         setRoomRows(rooms);
+
+        try {
+          setReportRows(await aulaApi.reportes());
+        } catch {
+          setReportRows([]);
+        }
 
         if (mode === 'administrador') {
           setSecretaryRows(await aulaApi.secretarias());
@@ -66,7 +76,7 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
     loadData();
   }, [mode]);
 
-  async function addClass(event: FormEvent<HTMLFormElement>) {
+  async function saveClass(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -78,24 +88,36 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
       return;
     }
 
-    try {
-      const created = await aulaApi.crearClase({
-        codigo: String(data.get('codigo') ?? ''),
-        asignatura: String(data.get('asignatura') ?? ''),
-        seccion: Number(data.get('seccion') ?? 1),
-        profesor: String(data.get('profesor') ?? ''),
-        dia: String(data.get('dia') ?? ''),
-        inicio: String(data.get('inicio') ?? ''),
-        fin: String(data.get('fin') ?? ''),
-        sede: String(data.get('sede') ?? ''),
-        salaId,
-      });
+    const payload = {
+      codigo: String(data.get('codigo') ?? '').trim(),
+      asignatura: String(data.get('asignatura') ?? '').trim(),
+      seccion: Number(data.get('seccion') ?? 1),
+      profesor: String(data.get('profesor') ?? '').trim(),
+      dia: String(data.get('dia') ?? ''),
+      inicio: String(data.get('inicio') ?? ''),
+      fin: String(data.get('fin') ?? ''),
+      sede: String(data.get('sede') ?? '').trim(),
+      salaId,
+    };
 
-      setClassRows((current) => [...current, created]);
-      setMessage('Clase guardada correctamente.');
+    try {
+      if (editingClass) {
+        const updated = await aulaApi.actualizarClase(editingClass.id, payload);
+        setClassRows((current) =>
+          current.map((item) => (item.id === editingClass.id ? updated : item)),
+        );
+        setEditingClass(null);
+        setMessage('Clase actualizada correctamente.');
+      } else {
+        const created = await aulaApi.crearClase(payload);
+        setClassRows((current) => [...current, created]);
+        setMessage('Clase guardada correctamente.');
+      }
       form.reset();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo guardar la clase.');
+      setMessage(
+        error instanceof Error ? error.message : 'No se pudo guardar la clase.',
+      );
     }
   }
 
@@ -103,30 +125,45 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
     try {
       await aulaApi.eliminarClase(id);
       setClassRows((current) => current.filter((item) => item.id !== id));
+      if (editingClass?.id === id) setEditingClass(null);
       setMessage('Clase eliminada.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo eliminar la clase.');
+      setMessage(
+        error instanceof Error ? error.message : 'No se pudo eliminar la clase.',
+      );
     }
   }
 
-  async function addRoom(event: FormEvent<HTMLFormElement>) {
+  async function saveRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
 
-    try {
-      const created = await aulaApi.crearSala({
-        numero: String(data.get('numero') ?? ''),
-        piso: Number(data.get('piso') ?? 0),
-        edificio: String(data.get('edificio') ?? ''),
-        direccion: String(data.get('direccion') ?? ''),
-      });
+    const payload = {
+      numero: String(data.get('numero') ?? '').trim(),
+      piso: Number(data.get('piso') ?? 0),
+      edificio: String(data.get('edificio') ?? '').trim(),
+      direccion: String(data.get('direccion') ?? '').trim(),
+    };
 
-      setRoomRows((current) => [...current, created]);
-      setMessage('Sala guardada correctamente.');
+    try {
+      if (editingRoom) {
+        const updated = await aulaApi.actualizarSala(editingRoom.id, payload);
+        setRoomRows((current) =>
+          current.map((room) => (room.id === editingRoom.id ? updated : room)),
+        );
+        setEditingRoom(null);
+        setMessage('Sala actualizada correctamente.');
+      } else {
+        const created = await aulaApi.crearSala(payload);
+        setRoomRows((current) => [...current, created]);
+        setMessage('Sala guardada correctamente.');
+      }
       form.reset();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo guardar la sala.');
+      setMessage(
+        error instanceof Error ? error.message : 'No se pudo guardar la sala.',
+      );
     }
   }
 
@@ -134,9 +171,12 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
     try {
       await aulaApi.eliminarSala(id);
       setRoomRows((current) => current.filter((item) => item.id !== id));
+      if (editingRoom?.id === id) setEditingRoom(null);
       setMessage('Sala eliminada.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo eliminar la sala.');
+      setMessage(
+        error instanceof Error ? error.message : 'No se pudo eliminar la sala.',
+      );
     }
   }
 
@@ -150,6 +190,7 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
         nombre: String(data.get('nombre') ?? '').trim(),
         correo: String(data.get('correo') ?? '').trim(),
         contrasena: String(data.get('contrasena') ?? ''),
+        sede: String(data.get('sede') ?? '').trim(),
       });
 
       setSecretaryRows((current) => [...current, created]);
@@ -178,7 +219,13 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
           rows={classRows}
           rooms={roomRows}
           loading={loading}
-          onSubmit={addClass}
+          editing={editingClass}
+          onEdit={(item) => {
+            setEditingClass(item);
+            setMessage('');
+          }}
+          onCancelEdit={() => setEditingClass(null)}
+          onSubmit={saveClass}
           onDelete={deleteClass}
         />
       )}
@@ -187,7 +234,13 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
         <RoomManagement
           rows={roomRows}
           loading={loading}
-          onSubmit={addRoom}
+          editing={editingRoom}
+          onEdit={(room) => {
+            setEditingRoom(room);
+            setMessage('');
+          }}
+          onCancelEdit={() => setEditingRoom(null)}
+          onSubmit={saveRoom}
           onDelete={deleteRoom}
         />
       )}
@@ -201,7 +254,12 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
       )}
 
       {active === 'consultas' && (
-        <Reports classRows={classRows} roomRows={roomRows} loading={loading} />
+        <Reports
+          classRows={classRows}
+          roomRows={roomRows}
+          reportRows={reportRows}
+          loading={loading}
+        />
       )}
     </DashboardShell>
   );
@@ -211,6 +269,9 @@ type ClassManagementProps = {
   rows: ClassBlock[];
   rooms: Room[];
   loading: boolean;
+  editing: ClassBlock | null;
+  onEdit: (item: ClassBlock) => void;
+  onCancelEdit: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onDelete: (id: string) => void;
 };
@@ -219,6 +280,9 @@ function ClassManagement({
   rows,
   rooms,
   loading,
+  editing,
+  onEdit,
+  onCancelEdit,
   onSubmit,
   onDelete,
 }: ClassManagementProps) {
@@ -229,31 +293,50 @@ function ClassManagement({
       <PageHeader
         kicker="Secretaría"
         title="Gestionar clases"
-        text="Registra los bloques de clase y la sala asignada."
+        text="Registra, edita o elimina los bloques de clase y la sala asignada."
       />
 
       <section className="form-section">
-        <h2>Agregar clase</h2>
-        <form className="form-grid" onSubmit={onSubmit}>
+        <h2>{editing ? `Editar clase: ${editing.asignatura}` : 'Agregar clase'}</h2>
+        <form
+          key={editing?.id ?? 'new-class'}
+          className="form-grid"
+          onSubmit={onSubmit}
+        >
           <label>
             Código
-            <input name="codigo" />
+            <input name="codigo" defaultValue={editing?.codigo ?? ''} />
           </label>
           <label>
             Asignatura
-            <input name="asignatura" required />
+            <input
+              name="asignatura"
+              required
+              defaultValue={editing?.asignatura ?? ''}
+            />
           </label>
           <label>
             Sección
-            <input name="seccion" type="number" min="1" required />
+            <input
+              name="seccion"
+              type="number"
+              min="1"
+              max="99"
+              required
+              defaultValue={editing?.seccion ?? 1}
+            />
           </label>
           <label>
             Profesor
-            <input name="profesor" required />
+            <input
+              name="profesor"
+              required
+              defaultValue={editing?.profesor ?? ''}
+            />
           </label>
           <label>
             Día
-            <select name="dia" required>
+            <select name="dia" required defaultValue={editing?.dia ?? days[0]}>
               {days.map((day) => (
                 <option key={day}>{day}</option>
               ))}
@@ -261,19 +344,37 @@ function ClassManagement({
           </label>
           <label>
             Inicio
-            <input name="inicio" type="time" required />
+            <input
+              name="inicio"
+              type="time"
+              required
+              defaultValue={editing?.inicio ?? ''}
+            />
           </label>
           <label>
             Término
-            <input name="fin" type="time" required />
+            <input
+              name="fin"
+              type="time"
+              required
+              defaultValue={editing?.fin ?? ''}
+            />
           </label>
           <label>
             Sede
-            <input name="sede" required />
+            <input
+              name="sede"
+              required
+              defaultValue={editing?.sede ?? 'Valparaíso'}
+            />
           </label>
           <label>
             Sala
-            <select name="salaId" required defaultValue="">
+            <select
+              name="salaId"
+              required
+              defaultValue={editing?.salaId ?? ''}
+            >
               <option value="" disabled>
                 Selecciona una sala
               </option>
@@ -285,8 +386,17 @@ function ClassManagement({
             </select>
           </label>
           <div className="form-actions">
+            {editing && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={onCancelEdit}
+              >
+                Cancelar
+              </button>
+            )}
             <button className="primary" disabled={rooms.length === 0}>
-              Agregar clase
+              {editing ? 'Guardar cambios' : 'Agregar clase'}
             </button>
           </div>
         </form>
@@ -306,7 +416,7 @@ function ClassManagement({
                   <th>Asignatura</th>
                   <th>Horario</th>
                   <th>Sala</th>
-                  <th></th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -314,20 +424,37 @@ function ClassManagement({
                   <tr key={item.id}>
                     <td>
                       <strong>{item.asignatura}</strong>
-                      <small>{item.codigo} · Sección {item.seccion}</small>
+                      <small>
+                        {item.codigo} · Sección {item.seccion} · {item.profesor}
+                      </small>
                     </td>
                     <td>
                       {item.dia}
-                      <small>{item.inicio}–{item.fin}</small>
+                      <small>
+                        {item.inicio}–{item.fin}
+                      </small>
                     </td>
                     <td>
-                      {item.sala.edificio}
-                      <small>Sala {item.sala.numero}</small>
+                      {item.sala?.edificio ?? 'Edificio sin informar'}
+                      <small>Sala {item.sala?.numero ?? '—'}</small>
                     </td>
                     <td>
-                      <button className="danger" onClick={() => onDelete(item.id)}>
-                        Eliminar
-                      </button>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => onEdit(item)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => onDelete(item.id)}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -343,40 +470,85 @@ function ClassManagement({
 type RoomManagementProps = {
   rows: Room[];
   loading: boolean;
+  editing: Room | null;
+  onEdit: (room: Room) => void;
+  onCancelEdit: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onDelete: (id: string) => void;
 };
 
-function RoomManagement({ rows, loading, onSubmit, onDelete }: RoomManagementProps) {
+function RoomManagement({
+  rows,
+  loading,
+  editing,
+  onEdit,
+  onCancelEdit,
+  onSubmit,
+  onDelete,
+}: RoomManagementProps) {
   return (
     <>
       <PageHeader
         kicker="Administración"
         title="Gestionar salas"
-        text="Registra o elimina salas disponibles en el sistema."
+        text="Registra, edita o elimina salas disponibles en el sistema."
       />
 
       <section className="form-section">
-        <h2>Agregar sala</h2>
-        <form className="form-grid" onSubmit={onSubmit}>
+        <h2>{editing ? `Editar sala ${editing.numero}` : 'Agregar sala'}</h2>
+        <form
+          key={editing?.id ?? 'new-room'}
+          className="form-grid"
+          onSubmit={onSubmit}
+        >
           <label>
             Número de sala
-            <input name="numero" required />
+            <input
+              name="numero"
+              required
+              defaultValue={editing?.numero ?? ''}
+            />
           </label>
           <label>
             Piso
-            <input name="piso" type="number" min="0" required />
+            <input
+              name="piso"
+              type="number"
+              min="0"
+              max="30"
+              required
+              defaultValue={editing?.piso ?? 1}
+            />
           </label>
           <label>
             Edificio
-            <input name="edificio" required />
+            <input
+              name="edificio"
+              required
+              defaultValue={editing?.edificio ?? ''}
+            />
           </label>
           <label>
             Dirección
-            <input name="direccion" required />
+            <input
+              name="direccion"
+              required
+              defaultValue={editing?.direccion ?? ''}
+            />
           </label>
           <div className="form-actions">
-            <button className="primary">Agregar sala</button>
+            {editing && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={onCancelEdit}
+              >
+                Cancelar
+              </button>
+            )}
+            <button className="primary">
+              {editing ? 'Guardar cambios' : 'Agregar sala'}
+            </button>
           </div>
         </form>
       </section>
@@ -394,7 +566,7 @@ function RoomManagement({ rows, loading, onSubmit, onDelete }: RoomManagementPro
                 <tr>
                   <th>Edificio</th>
                   <th>Sala</th>
-                  <th></th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -409,9 +581,22 @@ function RoomManagement({ rows, loading, onSubmit, onDelete }: RoomManagementPro
                       <small>Piso {room.piso}</small>
                     </td>
                     <td>
-                      <button className="danger" onClick={() => onDelete(room.id)}>
-                        Eliminar
-                      </button>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => onEdit(room)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => onDelete(room.id)}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -430,7 +615,11 @@ type SecretaryManagementProps = {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
 
-function SecretaryManagement({ rows, loading, onSubmit }: SecretaryManagementProps) {
+function SecretaryManagement({
+  rows,
+  loading,
+  onSubmit,
+}: SecretaryManagementProps) {
   return (
     <>
       <PageHeader
@@ -447,8 +636,22 @@ function SecretaryManagement({ rows, loading, onSubmit }: SecretaryManagementPro
             <input name="nombre" required maxLength={80} />
           </label>
           <label>
-            Correo institucional
-            <input type="email" name="correo" required placeholder="nombre@uv.cl" />
+            Correo institucional (@uv.cl)
+            <input
+              type="email"
+              name="correo"
+              required
+              placeholder="nombre@uv.cl"
+            />
+          </label>
+          <label>
+            Sede
+            <input
+              name="sede"
+              required
+              maxLength={100}
+              defaultValue="Valparaíso"
+            />
           </label>
           <label>
             Contraseña temporal
@@ -475,6 +678,7 @@ function SecretaryManagement({ rows, loading, onSubmit }: SecretaryManagementPro
                 <tr>
                   <th>Nombre</th>
                   <th>Correo</th>
+                  <th>Sede</th>
                 </tr>
               </thead>
               <tbody>
@@ -482,6 +686,7 @@ function SecretaryManagement({ rows, loading, onSubmit }: SecretaryManagementPro
                   <tr key={account.correo}>
                     <td>{account.nombre}</td>
                     <td>{account.correo}</td>
+                    <td>{account.sede}</td>
                   </tr>
                 ))}
               </tbody>
@@ -496,10 +701,22 @@ function SecretaryManagement({ rows, loading, onSubmit }: SecretaryManagementPro
 type ReportsProps = {
   classRows: ClassBlock[];
   roomRows: Room[];
+  reportRows: RoomReportItem[];
   loading: boolean;
 };
 
-function Reports({ classRows, roomRows, loading }: ReportsProps) {
+function Reports({ classRows, roomRows, reportRows, loading }: ReportsProps) {
+  const rows =
+    reportRows.length > 0
+      ? reportRows
+      : roomRows.map((room) => ({
+          edificio: room.edificio,
+          numero: room.numero,
+          piso: room.piso,
+          clases: classRows.filter((item) => item.salaId === room.id).length,
+          minutos: 0,
+        }));
+
   return (
     <>
       <PageHeader
@@ -523,7 +740,7 @@ function Reports({ classRows, roomRows, loading }: ReportsProps) {
             </article>
           </div>
 
-          {roomRows.length === 0 ? (
+          {rows.length === 0 ? (
             <EmptyState text="No hay datos para mostrar en la consulta." />
           ) : (
             <section className="table-section">
@@ -534,16 +751,18 @@ function Reports({ classRows, roomRows, loading }: ReportsProps) {
                       <th>Edificio</th>
                       <th>Sala</th>
                       <th>Bloques</th>
+                      {reportRows.length > 0 && <th>Minutos semanales</th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {roomRows.map((room) => (
-                      <tr key={room.id}>
+                    {rows.map((room, index) => (
+                      <tr key={`${room.edificio}-${room.numero}-${index}`}>
                         <td>{room.edificio}</td>
-                        <td>Sala {room.numero}</td>
                         <td>
-                          {classRows.filter((item) => item.salaId === room.id).length}
+                          Sala {room.numero} · Piso {room.piso}
                         </td>
+                        <td>{room.clases}</td>
+                        {reportRows.length > 0 && <td>{room.minutos} min</td>}
                       </tr>
                     ))}
                   </tbody>

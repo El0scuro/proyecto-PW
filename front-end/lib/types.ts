@@ -4,13 +4,15 @@ export interface Session {
   nombre: string;
   correo: string;
   rol: Role;
-  generacion?: number;
+  generacion?: number | null;
+  sede?: string;
   accessToken?: string;
 }
 
 export interface SecretaryAccount {
   nombre: string;
   correo: string;
+  sede: string;
   rol: 'secretaria';
 }
 
@@ -33,5 +35,13 @@ export interface ClassBlock {
   fin: string;
   salaId: string;
   sede: string;
-  sala: Room;
+  sala: Room | null;
+}
+
+export interface RoomReportItem {
+  edificio: string;
+  numero: string;
+  piso: number;
+  clases: number;
+  minutos: number;
 }

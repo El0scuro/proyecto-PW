@@ -127,11 +127,15 @@ export default function StudentDashboard({ session }: { session: Session }) {
                     <p>{item.profesor}</p>
                     <div className="class-meta">
                       <span>{item.dia}</span>
-                      <span>{item.inicio}–{item.fin}</span>
+                      <span>
+                        {item.inicio}–{item.fin}
+                      </span>
                     </div>
                     <div className="room-box">
-                      <strong>{item.sala.edificio}</strong>
-                      <span>Sala {item.sala.numero} · Piso {item.sala.piso}</span>
+                      <strong>{item.sala?.edificio ?? 'Edificio sin informar'}</strong>
+                      <span>
+                        Sala {item.sala?.numero ?? '—'} · Piso {item.sala?.piso ?? '—'}
+                      </span>
                     </div>
                     <button
                       className="primary"
@@ -165,10 +169,14 @@ export default function StudentDashboard({ session }: { session: Session }) {
                 <article className="class-card" key={item.id}>
                   <span className="code">{item.dia}</span>
                   <h3>{item.asignatura}</h3>
-                  <p>{item.inicio}–{item.fin}</p>
+                  <p>
+                    {item.inicio}–{item.fin}
+                  </p>
                   <div className="room-box">
-                    <strong>{item.sala.edificio}</strong>
-                    <span>Sala {item.sala.numero} · Piso {item.sala.piso}</span>
+                    <strong>{item.sala?.edificio ?? 'Edificio sin informar'}</strong>
+                    <span>
+                      Sala {item.sala?.numero ?? '—'} · Piso {item.sala?.piso ?? '—'}
+                    </span>
                   </div>
                 </article>
               ))}

@@ -10,10 +10,12 @@ import {
 } from '@/lib/auth';
 
 type View = 'login' | 'register' | 'recover';
+type PublicRole = 'estudiante' | 'secretaria';
 
 export default function AuthScreen() {
   const router = useRouter();
   const [view, setView] = useState<View>('login');
+  const [selectedRole, setSelectedRole] = useState<PublicRole>('estudiante');
   const [feedback, setFeedback] = useState('');
   const [kind, setKind] = useState<'error' | 'success'>('error');
   const [busy, setBusy] = useState(false);
@@ -27,6 +29,7 @@ export default function AuthScreen() {
     const result = await loginPublic(
       String(form.get('correo') ?? '').trim(),
       String(form.get('contrasena') ?? ''),
+      selectedRole,
     );
 
     setBusy(false);
@@ -120,9 +123,40 @@ export default function AuthScreen() {
           {view === 'login' && (
             <>
               <div className="auth-heading">
-                <span className="eyebrow">Estudiantes y Secretaría</span>
+                <span className="eyebrow">Portal Académico</span>
                 <h1>Iniciar sesión</h1>
-                <p>Ingresa con tu correo institucional y contraseña.</p>
+                <p>Selecciona tu perfil e ingresa con tu correo institucional.</p>
+              </div>
+
+              <div
+                className="role-switch role-switch-two"
+                role="tablist"
+                aria-label="Seleccionar tipo de usuario"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedRole === 'estudiante'}
+                  className={selectedRole === 'estudiante' ? 'active' : ''}
+                  onClick={() => {
+                    setSelectedRole('estudiante');
+                    setFeedback('');
+                  }}
+                >
+                  Estudiante
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedRole === 'secretaria'}
+                  className={selectedRole === 'secretaria' ? 'active' : ''}
+                  onClick={() => {
+                    setSelectedRole('secretaria');
+                    setFeedback('');
+                  }}
+                >
+                  Secretaría
+                </button>
               </div>
 
               <form className="auth-form" onSubmit={handleLogin}>
@@ -133,7 +167,11 @@ export default function AuthScreen() {
                     name="correo"
                     required
                     autoComplete="email"
-                    placeholder="correo institucional"
+                    placeholder={
+                      selectedRole === 'estudiante'
+                        ? 'nombre@estudiantes.uv.cl'
+                        : 'nombre@uv.cl'
+                    }
                   />
                 </label>
 
@@ -164,20 +202,24 @@ export default function AuthScreen() {
                 {feedback && <p className={`feedback ${kind}`}>{feedback}</p>}
 
                 <button className="primary wide" type="submit" disabled={busy}>
-                  {busy ? 'Ingresando…' : 'Ingresar'}
+                  {busy
+                    ? 'Ingresando…'
+                    : `Ingresar como ${selectedRole === 'estudiante' ? 'Estudiante' : 'Secretaría'}`}
                 </button>
               </form>
 
-              <div className="auth-footer">
-                <span>¿Eres estudiante nuevo?</span>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => changeView('register')}
-                >
-                  Crear cuenta
-                </button>
-              </div>
+              {selectedRole === 'estudiante' && (
+                <div className="auth-footer">
+                  <span>¿Eres estudiante nuevo?</span>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => changeView('register')}
+                  >
+                    Crear cuenta
+                  </button>
+                </div>
+              )}
             </>
           )}
 

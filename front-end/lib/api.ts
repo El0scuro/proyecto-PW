@@ -1,4 +1,10 @@
-import type { ClassBlock, Room, SecretaryAccount, Session } from './types';
+import type {
+  ClassBlock,
+  Room,
+  RoomReportItem,
+  SecretaryAccount,
+  Session,
+} from './types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4002/api';
 const RELATIONAL_API_URL =
@@ -12,6 +18,15 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
   }
+}
+
+export interface LoginResponse {
+  nombre: string;
+  correo: string;
+  rol?: 'estudiante' | 'secretaria' | 'administrador';
+  generacion?: number | null;
+  sede?: string;
+  accessToken: string;
 }
 
 async function request<T>(
@@ -29,13 +44,15 @@ async function request<T>(
       session = null;
     }
   }
+
   const headers = new Headers(init?.headers);
-  if (!headers.has('Content-Type')) {
+  if (!headers.has('Content-Type') && init?.body) {
     headers.set('Content-Type', 'application/json');
   }
   if (session?.accessToken) {
     headers.set('Authorization', `Bearer ${session.accessToken}`);
   }
+
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers,
@@ -54,15 +71,26 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+
+  const text = await response.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 export const aulaApi = {
-  iniciarSesion: (data: { correo: string; contrasena: string }) =>
-    request<Session>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }, RELATIONAL_API_URL),
+  iniciarSesion: (data: {
+    correo: string;
+    contrasena: string;
+    rol: 'estudiante' | 'secretaria' | 'administrador';
+  }) =>
+    request<LoginResponse>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      RELATIONAL_API_URL,
+    ),
 
   registrarEstudiante: (data: {
     nombre: string;
@@ -70,34 +98,61 @@ export const aulaApi = {
     contrasena: string;
     generacion: number;
   }) =>
-    request<Session>('/auth/registro/estudiante', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }, RELATIONAL_API_URL),
+    request<void>(
+      '/auth/registro/estudiante',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      RELATIONAL_API_URL,
+    ),
 
   recuperarContrasena: (correo: string) =>
-    request<{ message?: string }>('/auth/recuperar-contrasena', {
-      method: 'POST',
-      body: JSON.stringify({ correo }),
-    }, RELATIONAL_API_URL),
+    request<{ message?: string }>(
+      '/auth/recuperar-contrasena',
+      {
+        method: 'POST',
+        body: JSON.stringify({ correo }),
+      },
+      RELATIONAL_API_URL,
+    ),
 
-  clases: () => request<ClassBlock[]>('/seccion'),
-  crearClase: (data: Partial<ClassBlock>) =>
+  clases: () => request<ClassBlock[]>('/clases'),
+  crearClase: (data: Omit<ClassBlock, 'id' | 'sala'>) =>
     request<ClassBlock>('/seccion', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  actualizarClase: (
+    id: string,
+    data: Partial<Omit<ClassBlock, 'id' | 'sala'>>,
+  ) =>
+    request<ClassBlock>(`/clases/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
   eliminarClase: (id: string) =>
-    request<void>(`/seccion/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    request<{ deleted: boolean }>(`/seccion/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
 
-  salas: () => request<Room[]>('/sala'),
+  salas: () => request<Room[]>('/salas'),
   crearSala: (data: Omit<Room, 'id'>) =>
     request<Room>('/sala', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  actualizarSala: (id: string, data: Partial<Omit<Room, 'id'>>) =>
+    request<Room>(`/salas/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
   eliminarSala: (id: string) =>
-    request<void>(`/sala/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    request<{ deleted: boolean }>(`/sala/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  reportes: () => request<RoomReportItem[]>('/reporte'),
 
   secretarias: () =>
     request<SecretaryAccount[]>('/secretarias', undefined, RELATIONAL_API_URL),
@@ -105,9 +160,14 @@ export const aulaApi = {
     nombre: string;
     correo: string;
     contrasena: string;
+    sede: string;
   }) =>
-    request<SecretaryAccount>('/secretarias', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }, RELATIONAL_API_URL),
+    request<SecretaryAccount>(
+      '/secretarias',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      RELATIONAL_API_URL,
+    ),
 };

@@ -1,4 +1,5 @@
 import { ApiError, aulaApi } from './api';
+import type { LoginResponse } from './api';
 import type { Role, Session } from './types';
 
 const SESSION_KEY = 'aula_uv_session';
@@ -12,39 +13,50 @@ export type ActionResult = {
   message: string;
 };
 
-const demoUsers: Array<{
-  correo: string;
-  contrasena: string;
-  session: Session;
-}> = [
-  {
-    correo: 'estudiante@alumnos.uv.cl',
-    contrasena: 'aula123',
-    session: {
-      nombre: 'Estudiante',
-      correo: 'estudiante@alumnos.uv.cl',
-      rol: 'estudiante',
-    },
-  },
-  {
-    correo: 'secretaria@uv.cl',
-    contrasena: 'aula123',
-    session: {
-      nombre: 'Secretaría',
-      correo: 'secretaria@uv.cl',
-      rol: 'secretaria',
-    },
-  },
-  {
-    correo: 'admin@uv.cl',
-    contrasena: 'aula123',
-    session: {
-      nombre: 'Administrador',
-      correo: 'admin@uv.cl',
-      rol: 'administrador',
-    },
-  },
-];
+interface TokenClaims {
+  sub?: string;
+  correo?: string;
+  nombre?: string;
+  rol?: Role;
+  generacion?: number | null;
+  sede?: string;
+  exp?: number;
+}
+
+function decodeBase64Url(input: string): string {
+  const base64 = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function decodeTokenClaims(token?: string): TokenClaims | null {
+  if (!token) return null;
+  const [encodedPayload] = token.split('.');
+  if (!encodedPayload) return null;
+
+  try {
+    return JSON.parse(decodeBase64Url(encodedPayload)) as TokenClaims;
+  } catch {
+    return null;
+  }
+}
+
+function buildSessionFromLogin(
+  response: LoginResponse,
+  fallbackRole: Role,
+): Session {
+  const claims = decodeTokenClaims(response.accessToken);
+  return {
+    nombre: response.nombre || claims?.nombre || 'Usuario UV',
+    correo: response.correo || claims?.correo || '',
+    rol: response.rol ?? claims?.rol ?? fallbackRole,
+    generacion: response.generacion ?? claims?.generacion ?? undefined,
+    sede: response.sede ?? claims?.sede ?? undefined,
+    accessToken: response.accessToken,
+  };
+}
 
 function saveSession(session: Session) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -56,27 +68,14 @@ function errorMessage(error: unknown) {
   return 'No se pudo conectar con el servidor.';
 }
 
-function demoSession(
-  correo: string,
-  contrasena: string,
-  allowedRoles: Role[],
-): Session | null {
-  const user = demoUsers.find(
-    (item) =>
-      item.correo.toLowerCase() === correo.toLowerCase() &&
-      item.contrasena === contrasena &&
-      allowedRoles.includes(item.session.rol),
-  );
-
-  return user?.session ?? null;
-}
-
 export async function loginPublic(
   correo: string,
   contrasena: string,
+  rol: 'estudiante' | 'secretaria',
 ): Promise<AuthResult> {
   try {
-    const session = await aulaApi.iniciarSesion({ correo, contrasena });
+    const response = await aulaApi.iniciarSesion({ correo, contrasena, rol });
+    const session = buildSessionFromLogin(response, rol);
 
     if (session.rol === 'administrador') {
       return {
@@ -87,17 +86,6 @@ export async function loginPublic(
 
     return { ok: true, session: saveSession(session) };
   } catch (error) {
-    if (!(error instanceof ApiError)) {
-      const session = demoSession(correo, contrasena, [
-        'estudiante',
-        'secretaria',
-      ]);
-
-      if (session) {
-        return { ok: true, session: saveSession(session) };
-      }
-    }
-
     return { ok: false, message: errorMessage(error) };
   }
 }
@@ -107,7 +95,12 @@ export async function loginAdmin(
   contrasena: string,
 ): Promise<AuthResult> {
   try {
-    const session = await aulaApi.iniciarSesion({ correo, contrasena });
+    const response = await aulaApi.iniciarSesion({
+      correo,
+      contrasena,
+      rol: 'administrador',
+    });
+    const session = buildSessionFromLogin(response, 'administrador');
 
     if (session.rol !== 'administrador') {
       return {
@@ -118,14 +111,6 @@ export async function loginAdmin(
 
     return { ok: true, session: saveSession(session) };
   } catch (error) {
-    if (!(error instanceof ApiError)) {
-      const session = demoSession(correo, contrasena, ['administrador']);
-
-      if (session) {
-        return { ok: true, session: saveSession(session) };
-      }
-    }
-
     return { ok: false, message: errorMessage(error) };
   }
 }
@@ -137,12 +122,24 @@ export async function registerStudent(data: {
   generacion: number;
 }): Promise<ActionResult & { session?: Session }> {
   try {
-    const session = await aulaApi.registrarEstudiante(data);
-    saveSession(session);
+    await aulaApi.registrarEstudiante(data);
+    const loginResult = await loginPublic(
+      data.correo,
+      data.contrasena,
+      'estudiante',
+    );
+
+    if (loginResult.ok) {
+      return {
+        ok: true,
+        message: 'Cuenta creada correctamente.',
+        session: loginResult.session,
+      };
+    }
+
     return {
       ok: true,
-      message: 'Cuenta creada correctamente.',
-      session,
+      message: 'Cuenta creada correctamente. Ya puedes iniciar sesión.',
     };
   } catch (error) {
     return { ok: false, message: errorMessage(error) };
@@ -157,7 +154,7 @@ export async function requestPasswordRecovery(
     return {
       ok: true,
       message:
-        response.message ??
+        response?.message ??
         'Si el correo está registrado, recibirás instrucciones de recuperación.',
     };
   } catch (error) {
@@ -169,7 +166,18 @@ export function getSession(): Session | null {
   if (typeof window === 'undefined') return null;
 
   try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null') as Session | null;
+    const session = JSON.parse(
+      localStorage.getItem(SESSION_KEY) ?? 'null',
+    ) as Session | null;
+    if (!session) return null;
+
+    const claims = decodeTokenClaims(session.accessToken);
+    if (claims?.exp && claims.exp <= Math.floor(Date.now() / 1000)) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+
+    return session;
   } catch {
     return null;
   }

@@ -62,6 +62,7 @@ export default function DashboardShell({
             <small>
               {roleLabels[session.rol]}
               {session.generacion ? ` · Generación ${session.generacion}` : ''}
+              {session.sede ? ` · Sede ${session.sede}` : ''}
             </small>
           </div>
           <button className="secondary" onClick={closeSession}>
@@ -87,8 +88,8 @@ export default function DashboardShell({
 
           <div className="system-card">
             <span>Estado del sistema</span>
-            <strong>Frontend listo</strong>
-            <small>Backend pendiente de integración</small>
+            <strong>Conectado</strong>
+            <small>MySQL (4001) · MongoDB (4002)</small>
           </div>
         </aside>
 
