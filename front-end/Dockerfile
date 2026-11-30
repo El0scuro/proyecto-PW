@@ -9,6 +9,8 @@ RUN npm install
 
 COPY . .
 
-EXPOSE 5173
+RUN npm run build
 
-CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "5173"]
+EXPOSE 10000
+
+CMD ["npm", "run", "start", "--", "--hostname", "0.0.0.0", "--port", "10000"]
