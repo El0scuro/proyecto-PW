@@ -1,0 +1,8 @@
+
+FROM mysql:8.4
+
+COPY init_estudiante.sql /docker-entrypoint-initdb.d/01-estudiante.sql
+COPY init_secretaria.sql /docker-entrypoint-initdb.d/02-secretaria.sql
+COPY init_administrador.sql /docker-entrypoint-initdb.d/03-administrador.sql
+
+EXPOSE 3306
